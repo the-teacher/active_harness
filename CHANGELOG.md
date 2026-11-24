@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Transcription model chain entries (`use`/`fallback`) accept `prompt:` (and the already-supported `temperature:` is now forwarded too), sent by `Providers::Audio::OpenAI` as the `prompt`/`temperature` form fields — a vocabulary/context hint for `whisper-1` and `gpt-4o-transcribe`/`gpt-4o-mini-transcribe` (not supported by `gpt-4o-transcribe-diarize`). OpenRouter's transcription provider still ignores both; use `provider_options:` there.
+
 ## v0.3.9 — 2026-10-22 — Tools and Agents (first iteration)
 
 - **`ActiveHarness::Tool`** — a controlled action behind named, ordered steps (checks and transforms) with default deny. `tool_scope` and `tool_name` (both required and explicit; full name `scope::name`, wire name `scope__name`), `description`, `param` (typed, `required:`, `enum:`), `step`, `perform`, `deny!`, `unknown_outcome!`, hooks (`before_step`/`after_step`/`before_perform`/`after_perform`, per-step form). `Tool.call(input:, context:)` returns a `ToolResult` (`:ok | :denied | :error`, per-step trace, `outcome_unknown`); expected failures never raise. The model sees only the safe `deny!` message; internals go to `detail`. `Tool::PathPolicy` (`safe_path!`: symlinks, `..`, prefix check). `Tool.to_schema` builds the provider-neutral function schema (wire name `scope__name`). See `docs/TOOLS.md`.

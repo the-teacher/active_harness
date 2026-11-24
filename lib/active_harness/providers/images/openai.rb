@@ -10,7 +10,12 @@ module ActiveHarness
         # @param prompt  [String]  image description
         # @param size    [String]  e.g. "1024x1024"
         # @param quality [String]  "standard"/"hd" (dall-e-3), "low"/"medium"/"high"/"auto" (gpt-image-1)
-        def call(model:, prompt:, size: "1024x1024", quality: nil, **_)
+        def call(model:, prompt:, size: "1024x1024", quality: nil, images: [], **_)
+          unless Array(images).empty?
+            raise Errors::InvalidRequestError, "input images are not supported by the :openai image provider yet " \
+                                               "(it only calls /images/generations) — use :openrouter"
+          end
+
           headers = {
             "Content-Type"  => "application/json",
             "Authorization" => "Bearer #{api_key}"

@@ -30,6 +30,12 @@ module ActiveHarness
         # @param response_format [String] "json" (default, plain text) or,
         #   for gpt-4o-transcribe-diarize, "diarized_json" — returns per-segment
         #   speaker/text/start/end instead of just plain text.
+        # @param prompt [String] optional context for the model — spellings of
+        #   names/terms and the topic. whisper-1 treats it as preceding text
+        #   (only the last ~224 tokens count); the gpt-4o-*-transcribe models
+        #   treat it as free-form instructions. Not supported by
+        #   gpt-4o-transcribe-diarize.
+        # @param temperature [Float] 0..1 sampling temperature (optional).
         # @param chunking_strategy [String, Hash] required by
         #   gpt-4o-transcribe-diarize for any audio over 30 seconds; "auto" is
         #   the simple/common value, or a voice-activity-detection config hash.
@@ -38,7 +44,8 @@ module ActiveHarness
         # @param known_speaker_references [Array<String>] up to 4 short (2-10s)
         #   reference clips as base64 data URLs, e.g. "data:audio/wav;base64,...".
         def call(model:, audio_data:, audio_format:, language: nil, response_format: nil,
-                 chunking_strategy: nil, known_speaker_names: nil, known_speaker_references: nil, **_)
+                 chunking_strategy: nil, known_speaker_names: nil, known_speaker_references: nil,
+                 prompt: nil, temperature: nil, **_)
           content_type = CONTENT_TYPES[audio_format]
           unless content_type
             raise Errors::InvalidRequestError,
@@ -50,6 +57,8 @@ module ActiveHarness
           fields["language"]          = language if language
           fields["response_format"]   = response_format if response_format
           fields["chunking_strategy"] = chunking_strategy if chunking_strategy
+          fields["prompt"]            = prompt if prompt
+          fields["temperature"]       = temperature if temperature
 
           array_fields = {
             "known_speaker_names[]"      => known_speaker_names,

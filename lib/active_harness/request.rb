@@ -18,9 +18,11 @@ module ActiveHarness
         models:  nil,
         token:   nil,
         stream:  nil,
-        tools:   nil
+        tools:   nil,
+        images:  nil
       )
         new(
+          images:  images,
           input:   input,
           context: context,
           params:  params,
@@ -57,6 +59,10 @@ module ActiveHarness
                   :params,
                   :memory,
                   :tools
+    # Input images for an image request (image-to-image / restyling): file
+    # paths, "data:" URIs or http(s) URLs, sent along with the prompt.
+    attr_accessor :images
+
     attr_reader   :result,
                   :token,
                   :stream
@@ -74,9 +80,11 @@ module ActiveHarness
       models:  nil,
       token:   nil,
       stream:  nil,
-      tools:   nil
+      tools:   nil,
+      images:  nil
     )
       @tools           = tools
+      @images          = Array(images)
       @config          = self.class.request_config
       @warnings        = []
       assign_input(input)

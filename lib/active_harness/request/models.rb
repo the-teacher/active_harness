@@ -136,7 +136,8 @@ module ActiveHarness
 
     def use(provider:, model:, temperature: nil, name: nil, size: nil, quality: nil, retry_attempts: nil, retry_delay: nil,
             questions: nil, response_format: nil, timestamp_granularities: nil, provider_options: nil,
-            chunking_strategy: nil, known_speaker_names: nil, known_speaker_references: nil)
+            chunking_strategy: nil, known_speaker_names: nil, known_speaker_references: nil, prompt: nil,
+            aspect_ratio: nil, resolution: nil)
       @models << {
         provider:                 provider,
         model:                    model,
@@ -152,7 +153,10 @@ module ActiveHarness
         provider_options:         provider_options,
         chunking_strategy:        chunking_strategy,
         known_speaker_names:      known_speaker_names,
-        known_speaker_references: known_speaker_references
+        known_speaker_references: known_speaker_references,
+        prompt:                   prompt,
+        aspect_ratio:             aspect_ratio,
+        resolution:               resolution
       }.compact
     end
 

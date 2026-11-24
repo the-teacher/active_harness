@@ -1,3 +1,4 @@
+require "base64"
 require "uri"
 
 module ActiveHarness
@@ -9,7 +10,14 @@ module ActiveHarness
         # Image-only models use OpenRouter's dedicated Images API. Models that
         # also output text retain the legacy chat-completions request path.
         # @param size   [String]  ignored by OpenRouter (passed through for future support)
-        def call(model:, prompt:, size: nil, quality: nil, **_)
+        # @param images [Array<String>] input images for image-to-image: file paths,
+        #   "data:" URIs or http(s) URLs. Sent as `input_references` (Images API) or
+        #   as `image_url` content parts (chat path) next to the prompt.
+        # @param aspect_ratio [String] e.g. "4:3", "1:1" — Images API only
+        # @param resolution   [String] tier "512", "1K", "2K", ... — Images API only;
+        #   when either is set, `size` is not sent (they describe the same thing).
+        def call(model:, prompt:, size: nil, quality: nil, images: [], aspect_ratio: nil, resolution: nil, **_)
+          images = Array(images).map { |img| image_url_for(img) }
           headers = {
             "Content-Type"  => "application/json",
             "Authorization" => "Bearer #{api_key}"
@@ -17,23 +25,42 @@ module ActiveHarness
           referer = config.openrouter_http_referer.to_s
           headers["HTTP-Referer"] = referer unless referer.empty?
 
-          return call_images_api(model, prompt, size, quality, headers) if image_only_model?(model)
+          extra = { images: images, aspect_ratio: aspect_ratio, resolution: resolution }
+          return call_images_api(model, prompt, size, quality, headers, **extra) if image_only_model?(model)
 
-          call_chat_api_with_fallback(model, prompt, size, quality, headers)
+          call_chat_api_with_fallback(model, prompt, size, quality, headers, **extra)
         end
 
         private
 
-        def call_chat_api_with_fallback(model, prompt, size, quality, headers)
-          call_chat_api(model, prompt, size, quality, headers)
+        def call_chat_api_with_fallback(model, prompt, size, quality, headers, **extra)
+          call_chat_api(model, prompt, size, quality, headers, images: extra[:images])
         rescue Errors::InvalidRequestError => error
           raise unless unsupported_output_modalities?(error)
 
-          call_images_api(model, prompt, size, quality, headers)
+          call_images_api(model, prompt, size, quality, headers, **extra)
         end
 
-        def call_chat_api(model, prompt, size, quality, headers)
-          messages = [{ role: "user", content: prompt }]
+        # A file path becomes a base64 data URI; "data:" URIs and http(s) URLs pass through.
+        IMAGE_MIME_TYPES = { "jpg" => "image/jpeg", "jpeg" => "image/jpeg", "png" => "image/png",
+                             "webp" => "image/webp", "gif" => "image/gif" }.freeze
+
+        def image_url_for(image)
+          image = image.to_s
+          return image if image.start_with?("data:", "http://", "https://")
+
+          raise Errors::InvalidRequestError, "input image not found: #{image}" unless File.file?(image)
+
+          mime = IMAGE_MIME_TYPES[File.extname(image).delete_prefix(".").downcase] || "image/png"
+          "data:#{mime};base64,#{Base64.strict_encode64(File.binread(image))}"
+        end
+
+        def call_chat_api(model, prompt, size, quality, headers, images: [])
+          content = prompt
+          unless images.empty?
+            content = [{ type: "text", text: prompt }] + images.map { |url| { type: "image_url", image_url: { url: url } } }
+          end
+          messages = [{ role: "user", content: content }]
           body = { model: model, messages: messages, modalities: ["image", "text"] }
           body[:size]    = size    if size
           body[:quality] = quality if quality
@@ -48,10 +75,15 @@ module ActiveHarness
           { content: content, provider: :openrouter, model: model, usage: extract_usage_openai(data) }
         end
 
-        def call_images_api(model, prompt, size, quality, headers)
+        def call_images_api(model, prompt, size, quality, headers, images: [], aspect_ratio: nil, resolution: nil)
           body = { model: model, prompt: prompt }
-          body[:size] = size if size
+          body[:size] = size if size && !aspect_ratio && !resolution
+          body[:aspect_ratio] = aspect_ratio if aspect_ratio
+          body[:resolution]   = resolution   if resolution
           body[:quality] = quality if quality
+          unless images.empty?
+            body[:input_references] = images.map { |url| { type: "image_url", image_url: { url: url } } }
+          end
           body[:output_format] = "png"
 
           raw = post_json(URI(config.openrouter_images_api_url), headers: headers, body: body, timeout: 120)

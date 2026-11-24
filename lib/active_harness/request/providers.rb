@@ -86,7 +86,10 @@ module ActiveHarness
 
       size = entry[:size] || @config[:image_size] || "1024x1024"
       opts = { model: entry[:model], prompt: build_image_prompt(system_prompt, @input.to_s), size: size }
-      opts[:quality] = entry[:quality] if entry[:quality]
+      opts[:quality]      = entry[:quality]      if entry[:quality]
+      opts[:aspect_ratio] = entry[:aspect_ratio] if entry[:aspect_ratio]
+      opts[:resolution]   = entry[:resolution]   if entry[:resolution]
+      opts[:images]       = @images              if @images && !@images.empty?
       factory.call.call(**opts)
     end
 
@@ -119,6 +122,8 @@ module ActiveHarness
       opts[:timestamp_granularities]  = entry[:timestamp_granularities] if entry[:timestamp_granularities]
       opts[:provider_options]         = entry[:provider_options] if entry[:provider_options]
       opts[:chunking_strategy]        = entry[:chunking_strategy] if entry[:chunking_strategy]
+      opts[:prompt]                   = entry[:prompt] if entry[:prompt]
+      opts[:temperature]              = entry[:temperature] if entry[:temperature]
       opts[:known_speaker_names]      = entry[:known_speaker_names] if entry[:known_speaker_names]
       opts[:known_speaker_references] = entry[:known_speaker_references] if entry[:known_speaker_references]
       factory.call.call(**opts)
